@@ -1,0 +1,303 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>OOTD Magic - What Will I Wear Today?</title>
+<style>
+    body {
+        font-family: 'Arial', sans-serif;
+        text-align: center;
+        margin: 0;
+        padding: 0;
+        background: linear-gradient(to bottom, #d4edda, #a8e6a2);
+    }
+    h1 {
+        margin-top: 20px;
+        color: #155724;
+        text-shadow: 1px 1px 2px #c1e1c1;
+    }
+    .controls, .wardrobe, .result {
+        margin: 20px auto;
+        max-width: 650px;
+        background: #f0fff0;
+        padding: 20px;
+        border-radius: 20px;
+        box-shadow: 0 6px 15px rgba(0,0,0,0.1);
+    }
+    select, button, input[type="file"] {
+        padding: 10px;
+        margin: 10px;
+        font-size: 16px;
+        border-radius: 10px;
+        border: 2px solid #28a745;
+        background-color: #e6f4ea;
+        color: #155724;
+        cursor: pointer;
+    }
+    select:hover, button:hover, input[type="file"]:hover {
+        background-color: #c6e9c0;
+    }
+    #wardrobeImages div {
+        display: inline-block;
+        position: relative;
+        margin: 10px;
+    }
+    #wardrobeImages img {
+        max-width: 100px;
+        border-radius: 15px;
+        border: 3px solid #28a745;
+        transition: transform 0.2s;
+    }
+    #wardrobeImages img:hover {
+        transform: scale(1.1);
+    }
+    #wardrobeImages button {
+        position: absolute;
+        top: 0;
+        right: 0;
+        background: #ff4d4d;
+        color: white;
+        border: none;
+        border-radius: 50%;
+        width: 20px;
+        height: 20px;
+        cursor: pointer;
+        font-weight: bold;
+    }
+    #wheel {
+        width: 200px;
+        height: 200px;
+        margin: 20px auto;
+        border: 10px solid #28a745;
+        border-radius: 50%;
+        display: flex;
+        justify-content: center;
+        align-items: center;
+        font-size: 20px;
+        font-weight: bold;
+        color: #155724;
+        cursor: pointer;
+        user-select: none;
+        transition: transform 4s cubic-bezier(0.33, 1, 0.68, 1);
+        background: linear-gradient(to bottom, #e6f4ea, #c1e9c1);
+        box-shadow: 0 4px 10px rgba(0,0,0,0.2);
+        position: relative;
+    }
+    #confettiCanvas {
+        position: fixed;
+        top: 0;
+        left: 0;
+        width: 100%;
+        height: 100%;
+        pointer-events: none;
+    }
+</style>
+</head>
+<body>
+
+<h1>OOTD Magic - What Will I Wear Today?</h1>
+
+<div class="controls">
+    <label for="weather">Weather:</label>
+    <select id="weather">
+        <option value="sunny">Sunny</option>
+        <option value="rainy">Rainy</option>
+        <option value="cold">Cold</option>
+        <option value="hot">Hot</option>
+    </select>
+
+    <label for="mood">Mood:</label>
+    <select id="mood">
+        <option value="happy">Happy</option>
+        <option value="lazy">Lazy</option>
+        <option value="formal">Formal</option>
+        <option value="casual">Casual</option>
+    </select>
+</div>
+
+<div class="wardrobe">
+    <h3>Upload Your Clothes / Accessories (Optional)</h3>
+    <input type="file" id="clothesUpload" multiple accept="image/*">
+    <div class="tags">
+        <label>Type:
+            <select id="clothesTypeTag">
+                <option value="top">Top</option>
+                <option value="bottom">Bottom</option>
+                <option value="accessory">Accessory</option>
+            </select>
+        </label>
+        <label>Weather:
+            <select id="clothesWeatherTag">
+                <option value="sunny">Sunny</option>
+                <option value="rainy">Rainy</option>
+                <option value="cold">Cold</option>
+                <option value="hot">Hot</option>
+            </select>
+        </label>
+        <label>Mood:
+            <select id="clothesMoodTag">
+                <option value="happy">Happy</option>
+                <option value="lazy">Lazy</option>
+                <option value="formal">Formal</option>
+                <option value="casual">Casual</option>
+            </select>
+        </label>
+    </div>
+    <div id="wardrobeImages"></div>
+</div>
+
+<div class="result">
+    <h3>Spinning Wheel</h3>
+    <div id="wheel">SPIN</div>
+    <p id="selectedClothes"></p>
+</div>
+
+<canvas id="confettiCanvas"></canvas>
+
+<script>
+// ====== CURATED WARDROBE ======
+const curatedWardrobe = [
+    { src: 'assets/dress1.jpg', type: 'top', weather: 'sunny', mood: 'happy' },
+    { src: 'assets/top1.jpg', type: 'top', weather: 'hot', mood: 'casual' },
+    { src: 'assets/bottom1.jpg', type: 'bottom', weather: 'hot', mood: 'casual' },
+    { src: 'assets/bag1.jpg', type: 'accessory', weather: 'sunny', mood: 'happy' },
+    { src: 'assets/shoes1.jpg', type: 'accessory', weather: 'cold', mood: 'formal' }
+];
+
+// ====== LOAD WARDROBE FROM LOCAL STORAGE ======
+let wardrobe = JSON.parse(localStorage.getItem('wardrobe')) || [...curatedWardrobe];
+
+const wardrobeImagesDiv = document.getElementById('wardrobeImages');
+const clothesUpload = document.getElementById('clothesUpload');
+const wheel = document.getElementById('wheel');
+const selectedClothes = document.getElementById('selectedClothes');
+
+const clothesTypeTag = document.getElementById('clothesTypeTag');
+const clothesWeatherTag = document.getElementById('clothesWeatherTag');
+const clothesMoodTag = document.getElementById('clothesMoodTag');
+
+function displayWardrobe() {
+    wardrobeImagesDiv.innerHTML = '';
+    wardrobe.forEach((item, index) => {
+        const container = document.createElement('div');
+
+        const img = document.createElement('img');
+        img.src = item.src;
+        img.title = `Type: ${item.type}, Weather: ${item.weather}, Mood: ${item.mood}`;
+
+        const delBtn = document.createElement('button');
+        delBtn.innerText = '×';
+        delBtn.title = 'Remove this item';
+        delBtn.addEventListener('click', () => {
+            wardrobe.splice(index, 1);
+            localStorage.setItem('wardrobe', JSON.stringify(wardrobe));
+            displayWardrobe();
+        });
+
+        container.appendChild(img);
+        container.appendChild(delBtn);
+        wardrobeImagesDiv.appendChild(container);
+    });
+}
+displayWardrobe();
+
+// ====== UPLOAD IMAGES ======
+clothesUpload.addEventListener('change', function(e) {
+    const files = e.target.files;
+    for (let i = 0; i < files.length; i++) {
+        const reader = new FileReader();
+        reader.onload = function(event) {
+            const clothing = {
+                src: event.target.result,
+                type: clothesTypeTag.value,
+                weather: clothesWeatherTag.value,
+                mood: clothesMoodTag.value
+            };
+            wardrobe.push(clothing);
+            localStorage.setItem('wardrobe', JSON.stringify(wardrobe));
+            displayWardrobe();
+        }
+        reader.readAsDataURL(files[i]);
+    }
+});
+
+// ====== SPIN WHEEL & CONFETTI ======
+wheel.addEventListener('click', spinWheel);
+
+function spinWheel() {
+    const currentWeather = document.getElementById('weather').value;
+    const currentMood = document.getElementById('mood').value;
+
+    const filteredWardrobe = wardrobe.filter(item => item.weather === currentWeather && item.mood === currentMood);
+
+    if (filteredWardrobe.length === 0) {
+        alert("No clothes match your current weather and mood.");
+        return;
+    }
+
+    const types = ['top', 'bottom', 'accessory'];
+    const selectedItems = {};
+    types.forEach(type => {
+        const itemsOfType = filteredWardrobe.filter(item => item.type === type);
+        if(itemsOfType.length > 0){
+            const randomIndex = Math.floor(Math.random() * itemsOfType.length);
+            selectedItems[type] = itemsOfType[randomIndex];
+        }
+    });
+
+    const randomAngle = 3600 + Math.floor(Math.random() * 360);
+    wheel.style.transform = `rotate(${randomAngle}deg)`;
+
+    setTimeout(() => {
+        selectedClothes.innerHTML = "<strong>Your Outfit:</strong><br>";
+        for (const type in selectedItems) {
+            if(selectedItems[type]){
+                selectedClothes.innerHTML += `<img src="${selectedItems[type].src}" style="max-width:150px; margin:5px; border-radius:10px;"> `;
+            }
+        }
+        launchConfetti();
+    }, 4000);
+}
+
+// ====== SIMPLE CONFETTI EFFECT ======
+const confettiCanvas = document.getElementById('confettiCanvas');
+const ctx = confettiCanvas.getContext('2d');
+confettiCanvas.width = window.innerWidth;
+confettiCanvas.height = window.innerHeight;
+
+function launchConfetti() {
+    const confettiCount = 150;
+    const confettiPieces = [];
+    for(let i=0;i<confettiCount;i++){
+        confettiPieces.push({
+            x: Math.random()*confettiCanvas.width,
+            y: Math.random()*confettiCanvas.height - confettiCanvas.height,
+            size: Math.random()*8+4,
+            speed: Math.random()*3+2,
+            color: `hsl(${Math.random()*360}, 100%, 50%)`
+        });
+    }
+    let frames = 0;
+    function drawConfetti(){
+        ctx.clearRect(0,0,confettiCanvas.width, confettiCanvas.height);
+        confettiPieces.forEach(p=>{
+            ctx.fillStyle = p.color;
+            ctx.fillRect(p.x, p.y, p.size, p.size);
+            p.y += p.speed;
+            if(p.y > confettiCanvas.height) p.y = -10;
+        });
+        frames++;
+        if(frames < 200) requestAnimationFrame(drawConfetti);
+        else ctx.clearRect(0,0,confettiCanvas.width, confettiCanvas.height);
+    }
+    drawConfetti();
+}
+
+window.addEventListener('resize', () => {
+    confettiCanvas.width = window.innerWidth;
+    confettiCanvas.height = window.innerHeight;
+});
+</script>
+</body>
+</html>
